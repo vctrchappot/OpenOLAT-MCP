@@ -9,7 +9,7 @@ export type UrlTarget =
   | { kind: 'landing'; url: string }
   | { kind: 'page'; path: string };
 
-const REPOSITORY_ENTRY = /^\/(?:auth|url)\/RepositoryEntry\/(\d+)(?:\/CourseNode\/(\d+)(?:\/InfoMessage\/(\d+))?)?\/?$/;
+const REPOSITORY_ENTRY = /^\/(?:auth|url)\/RepositoryEntry\/(\d+)(?:\/CourseNode\/(\d+)(?:\/InfoMessage\/(\d+))?(?:\/.*)?)?\/?$/;
 
 /**
  * Works out what a URL refers to, without any network access. Accepts absolute OLAT URLs, OLAT business paths
