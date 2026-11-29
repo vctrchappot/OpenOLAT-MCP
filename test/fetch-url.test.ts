@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { fetchByUrl, type UrlClient } from '../src/olat/fetch-url.js';
 import { resolveUrl } from '../src/olat/resolve.js';
-import { renderFetch } from '../src/mcp/server.js';
+import { createMcpServer, renderFetch } from '../src/mcp/server.js';
 
 const BASE = new URL('https://olat.bms-w.ch');
 const HOSTS = ['landingpage.bmsw-server.ch'];
@@ -16,6 +18,8 @@ describe('resolveUrl', () => {
       ...node,
       messageId: '107872277',
     });
+    expect(resolveUrl('https://olat.bms-w.ch/auth/RepositoryEntry/12648576/CourseNode/114484000378050/seven%5Fdays/0', BASE)).toEqual(node);
+    expect(resolveUrl('https://olat.bms-w.ch/auth/RepositoryEntry/12648576/CourseNode/114484000378050/path%3D~~Kapitel%201/0', BASE)).toEqual(node);
   });
 
   it('recognises courses, resources, WebDAV and generic pages', () => {
@@ -144,5 +148,25 @@ describe('renderFetch', () => {
     expect((out.content[0] as { text: string }).text.split('\n')[0]).toBe('Aktion: info_messages – 0 Mitteilung(en), neueste zuerst');
     const file = renderFetch({ action: 'file', file: { file: { filename: 'a.txt', contentType: 'text/plain', size: 1 }, content: { kind: 'text', text: 'hi' } } as never });
     expect((file.content[0] as { text: string }).text).toBe('Aktion: file');
+  });
+});
+
+describe('olat_fetch MCP tool', () => {
+  it('runs a connection check (whoami) when called with an empty url (e.g. WorkTrack integration test)', async () => {
+    const whoami = vi.fn(async () => ({ key: 1, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.ch' }));
+    const server = createMcpServer(() => ({ whoami }) as never);
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    const res = await client.callTool({ name: 'olat_fetch', arguments: { url: '' } });
+    expect(whoami).toHaveBeenCalledOnce();
+    expect(res.isError).not.toBe(true);
+    const first = (res.content as { type: string; text: string }[])[0]?.text ?? '';
+    expect(first).toContain('Aktion: connection_check');
+    expect(first).toContain('Ada Lovelace');
+
+    await client.close();
+    await server.close();
   });
 });

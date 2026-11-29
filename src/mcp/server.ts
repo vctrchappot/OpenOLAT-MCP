@@ -191,7 +191,7 @@ export function createMcpServer(getClient: () => OlatClient | Promise<OlatClient
         'Dokument/Datei → Inhalt als Text; Kalender-Baustein → Termine; Seite → Markdown; Kurs-URL → Kursinfo und Struktur; /m/…-Ressource oder WebDAV → Datei. ' +
         'Auch die URL einer freigegebenen Landing Page selbst funktioniert. Die erste Zeile der Antwort nennt die gewählte Aktion. Optionale Argumente: from/to (Lektionen, Termine), since (Mitteilungen), path/fileIndex (Ordner, Dateien).',
       inputSchema: {
-        url: z.string().min(1).optional().describe('OLAT-URL oder -Pfad, z.B. https://olat.bms-w.ch/auth/RepositoryEntry/123/CourseNode/456'),
+        url: z.string().optional().describe('OLAT-URL oder -Pfad, z.B. https://olat.bms-w.ch/auth/RepositoryEntry/123/CourseNode/456. Leer = Verbindungstest (whoami).'),
         urls: z.array(z.string().min(1)).max(5).optional().describe('Mehrere URLs auf einmal (höchstens 5); die Ergebnisse stehen nacheinander'),
         from: z.string().optional().describe('ISO-Datum; Beginn für Lektionen und Termine (Standard heute)'),
         to: z.string().optional().describe('ISO-Datum; Ende für Lektionen und Termine'),
@@ -203,9 +203,13 @@ export function createMcpServer(getClient: () => OlatClient | Promise<OlatClient
     },
     ({ url, urls, ...opts }) =>
       safe(async () => {
-        const list = [...(url ? [url] : []), ...(urls ?? [])];
-        if (!list.length) return { isError: true, content: [{ type: 'text', text: 'Bitte url oder urls angeben.' }] };
+        const list = [url?.trim(), ...(urls ?? []).map((u) => u.trim())].filter((u): u is string => Boolean(u));
         const client = await getClient();
+        if (!list.length) {
+          const me = await client.whoami();
+          const name = [me.firstName, me.lastName].filter(Boolean).join(' ') || me.email || String(me.key);
+          return text(`Aktion: connection_check – Verbunden mit OpenOLAT als ${name}. Für Inhalte bitte eine OLAT-URL über "url" angeben.`);
+        }
         const out: CallToolResult = { content: [] };
         for (const [i, u] of list.entries()) {
           if (list.length > 1) out.content.push({ type: 'text', text: `${i ? '\n' : ''}======== ${i + 1}/${list.length}: ${u.replace(/\?.*$/, '')} ========` });
