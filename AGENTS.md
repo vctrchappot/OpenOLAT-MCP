@@ -10,3 +10,17 @@ This repository runs its checks through the shared pipeline in `vctrchappot/ci` 
 - Do not edit the shared workflow logic in this repository. Change `.github/ci.json` or the commands in `.github/workflows/ci.yml`, or change `vctrchappot/ci`.
 - Label `ci:full` (or the repository variable `CI_FULL=1`) forces every suite. The result to require on a branch is `ci / check`.
 <!-- ci:end -->
+
+## Vercel Deployment Cleanup
+
+When publishing new changes to Vercel, check and automatically delete old Vercel deployments for this project to keep Deployment Storage usage low:
+
+- **Keep:**
+  - The current live production deployment and any deployment with an active custom domain/alias.
+  - The **3 most recent `READY` production deployments** for rollback safety.
+  - Any `READY` preview deployments created within the last **14 days**.
+- **Delete:**
+  - All preview deployments older than **14 days**.
+  - All `CANCELED`, `ERROR`, or `BLOCKED` deployments (unless aliased).
+  - All production deployments older than the 3 most recent `READY` ones (unless live or aliased).
+- **Safety:** Always delete by specific deployment ID (`vercel remove <dpl_id> --confirm-name <dpl_id>`). Never pass a bare project name to `vercel remove`.
